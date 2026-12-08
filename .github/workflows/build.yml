@@ -15,6 +15,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      # Mantiene la misma firma de depuración entre compilaciones futuras.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: insightlab-debug-signing-v1
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
