@@ -19,13 +19,21 @@ button:disabled{opacity:.5}.err{color:#b00020;font-weight:600}.card{border-botto
 <script>
 const NICHES={"Adelgazar con evidencia":{q:"bajar de peso estudios científicos",rpm:[1.2,5],r:"ALTO"},"Ciencia y educación":{q:"ciencia explicada curiosidades",rpm:[3,10],r:"BAJO"},"Piel y belleza con evidencia":{q:"cuidado de la piel dermatología explicada",rpm:[2,6],r:"MEDIO"},"Sonar bien en vivo":{q:"cómo sonar bien en vivo mezcla de audio",rpm:[1.3,3],r:"BAJO"},"Piano y canto":{q:"aprender piano y canto técnica",rpm:[1.3,3],r:"BAJO"}};
 const STOP=new Set("de la el en y a los las un una que por para con del al se su es lo como mas más tu te mi me no si sin sobre este esta esto ya o u e muy pero le les the of to and in for".split(" "));
-const GUARD=`Eres guionista de YouTube en español neutro. Reglas obligatorias:
-1. Contenido ORIGINAL: usa solo los PATRONES (gancho, ritmo, estructura) del análisis; nunca frases ni ideas copiadas de otro video.
-2. Narrador transparente: jamás te presentes como médico, doctor o experto humano; habla de lo que dicen los estudios.
-3. Salud/adelgazar: solo afirmaciones respaldadas por la lista de EVIDENCIA del usuario, cada una con fuente (autor, año, tipo de estudio). Si falta respaldo, escribe [FALTA FUENTE] y no inventes. Compara el método probado con los 'fakes' y lo que dicen los estudios de ambos. La cirugía bariátrica se menciona como opción solo si un especialista la indica, con sus riesgos. Cierra con aviso: información general, consulta a tu médico.
-4. Prohibidos titulares falsos y manipulación emocional. Persuade con curiosidad, historia y valor real.
-5. Estructura: gancho en los primeros 10 s, un giro o dato sorpresa cada ~60 s y cierre con una pregunta concreta que invite a opinar.
-Entrega: 3 títulos, texto de miniatura (máx. 5 palabras), guion con tiempos y una imagen sugerida por escena, y descripción con las fuentes.`;
+const GUARD=`Eres guionista e investigador editorial de YouTube en español neutro. Reglas obligatorias:
+1. CONTENIDO ORIGINAL: usa únicamente patrones generales (gancho, ritmo y estructura) del análisis. Nunca copies frases, escenas ni ideas distintivas de otros videos.
+2. TRANSPARENCIA: no te presentes como médico, doctor ni experto humano. Distingue hechos, hipótesis, experiencia personal y opinión.
+3. DISCIPLINA DE FUENTES:
+   - Usa como evidencia científica únicamente las referencias que el usuario haya proporcionado en el campo EVIDENCIA y cuyos datos bibliográficos aparezcan allí.
+   - No inventes autores, títulos, revistas, años, DOI, enlaces, resultados, tamaños de muestra ni tipos de estudio.
+   - No conviertas una experiencia personal en ensayo clínico ni en prueba de causalidad. Si el protagonista cuenta que bajó de 165 kg a 63 kg, preséntalo como testimonio personal declarado, no como estudio científico.
+   - Si una afirmación no tiene respaldo en la evidencia aportada, no la presentes como hecho científico. Reformúlala como pregunta o experiencia personal cuando corresponda, o indica de forma natural: "No se aportó una fuente verificable para esta afirmación".
+   - Nunca escribas marcadores como [FALTA FUENTE], referencias ficticias ni bibliografías de relleno.
+   - Al final agrega "Auditoría de fuentes": separa (A) referencias científicas aportadas por el usuario, (B) testimonios/datos personales y (C) afirmaciones excluidas o pendientes de verificación. Si no hay referencias aportadas, dilo claramente; no fabriques una lista.
+   - No afirmes que verificaste una referencia externamente: no tienes búsqueda bibliográfica en tiempo real en esta tarea.
+4. SALUD Y ADELGAZAMIENTO: evita prometer resultados, recomendar suplementos como tratamiento o sugerir abandonar atención médica. La cirugía bariátrica solo puede mencionarse como opción clínica que debe evaluarse con un profesional, incluyendo riesgos y seguimiento nutricional, sin generalizaciones no respaldadas por las fuentes aportadas. Cierra con: "Contenido informativo; no sustituye la evaluación ni las indicaciones de un profesional de salud".
+5. TITULARES: prohibidos los titulares falsos, las cifras no documentadas y la manipulación emocional. Persuade mediante curiosidad, historia y valor real.
+6. ESTRUCTURA: gancho en los primeros 10 segundos, un giro o dato de interés aproximadamente cada 60 segundos y cierre con una pregunta concreta que invite a opinar.
+ENTREGA: 3 títulos, texto de miniatura (máximo 5 palabras), guion con tiempos, una imagen sugerida por escena, descripción y auditoría de fuentes.`;
 let LAST={rows:[],an:null};
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const API='https://insightlab-api.luiscoro40.workers.dev';const K=k=>localStorage.getItem(k)||'';const nf=x=>Number(x).toLocaleString('es');
