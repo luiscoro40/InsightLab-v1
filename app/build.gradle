@@ -2,6 +2,16 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.luis.insightlab'
     compileSdk 34
-    defaultConfig { applicationId 'com.luis.insightlab.gemini'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.1-gemini' }
-    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    defaultConfig {
+        // Paquete nuevo para instalar en paralelo y no borrar los datos del Build 23.
+        applicationId 'com.luis.insightlab.migration'
+        minSdk 24
+        targetSdk 34
+        versionCode 2
+        versionName '1.2-migration'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 }
