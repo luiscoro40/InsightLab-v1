@@ -115,7 +115,6 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
-    // The access secret is mandatory. A missing secret fails closed.
     if (!env.APP_TOKEN) return json({ error: "Acceso privado no configurado en el servidor." }, 503);
     const supplied = request.headers.get("X-App-Token") || "";
     if (!secureEqual(supplied, env.APP_TOKEN)) return json({ error: "Acceso privado incorrecto o faltante." }, 401);
@@ -126,9 +125,7 @@ export default {
       let usage = { ai: 0, youtube_search: 0, youtube_total: 0 };
       if (env.DATA_DB) {
         const day = new Date().toISOString().slice(0, 10);
-        const rows = await env.DATA_DB.prepare(
-          "SELECT category, count FROM api_usage WHERE usage_date = ?"
-        ).bind(day).all();
+        const rows = await env.DATA_DB.prepare("SELECT category, count FROM api_usage WHERE usage_date = ?").bind(day).all();
         for (const row of rows.results || []) usage[row.category] = row.count;
       }
       return json({ ok: true, service: "InsightLab API", provider: "Google Gemini", model: MODEL,
@@ -137,61 +134,64 @@ export default {
           youtubeTotal: usage.youtube_total, youtubeTotalLimit: 300 }, protected: true });
     }
 
+    let stage = "route";
     try {
       if (url.pathname === "/api/youtube" && request.method === "GET") {
+        stage = "youtube_rate_limit";
         if (await rateLimited(env.YOUTUBE_LIMIT, "insightlab-owner", "youtube:" + ip, 30)) return json({ error: "Límite de consultas alcanzado. Espera un minuto." }, 429);
         if (!env.YOUTUBE_API_KEY) return json({ error: "Falta configurar YOUTUBE_API_KEY como secreto del backend. La llave ya no se acepta desde el teléfono." }, 503);
         if (!env.DATA_DB) return json({ error: "Base de datos de control no configurada." }, 503);
         const endpoint = url.searchParams.get("endpoint");
         if (!YT_ENDPOINTS.has(endpoint)) return json({ error: "Consulta de YouTube no permitida." }, 400);
+        stage = "youtube_daily_total";
         const totalUsage = await consumeDaily(env, "youtube_total", 300);
         if (totalUsage === null) return json({ error: "Se alcanzó el límite diario de consultas a YouTube (300). Vuelve a intentarlo mañana." }, 429);
         if (endpoint === "search") {
+          stage = "youtube_daily_search";
           const searchUsage = await consumeDaily(env, "youtube_search", 25);
           if (searchUsage === null) return json({ error: "Se alcanzó el límite diario de búsquedas de YouTube (25). Vuelve a intentarlo mañana." }, 429);
         }
+        stage = "youtube_build_request";
         const params = new URLSearchParams(url.searchParams);
         params.delete("endpoint");
         params.delete("key");
         params.set("key", env.YOUTUBE_API_KEY);
+        stage = "youtube_provider_fetch";
         const response = await timed("https://www.googleapis.com/youtube/v3/" + endpoint + "?" + params.toString(), {}, 20000);
+        stage = "youtube_provider_response";
         const data = await response.json().catch(() => ({}));
         if (!response.ok) return json({ error: (data.error && data.error.message) || "Error del servicio de YouTube.", providerStatus: response.status }, response.status);
         return json(data);
       }
 
       if (url.pathname === "/api/results" && request.method === "GET") {
+        stage = "results_read";
         if (!env.DATA_DB) return json({ error: "Base de datos de resultados no configurada." }, 503);
-        const rows = await env.DATA_DB.prepare(
-          "SELECT id, created_at, payload FROM publication_results ORDER BY created_at DESC LIMIT 50"
-        ).all();
-        const items = (rows.results || []).map(row => ({
-          id: row.id,
-          date: row.created_at,
-          data: row.payload
-        }));
-        return json({ items });
+        const rows = await env.DATA_DB.prepare("SELECT id, created_at, payload FROM publication_results ORDER BY created_at DESC LIMIT 50").all();
+        return json({ items: (rows.results || []).map(row => ({ id: row.id, date: row.created_at, data: row.payload })) });
       }
 
       if (url.pathname === "/api/results" && request.method === "POST") {
+        stage = "results_write";
         if (!env.DATA_DB) return json({ error: "Base de datos de resultados no configurada." }, 503);
         const body = await request.json().catch(() => null);
         const data = body && typeof body.data === "string" ? body.data.trim() : "";
         if (!data) return json({ error: "Faltan las métricas de la publicación." }, 400);
         if (data.length > 12000) return json({ error: "Las métricas superan el tamaño permitido." }, 413);
         const item = { id: crypto.randomUUID(), date: new Date().toISOString(), data };
-        await env.DATA_DB.prepare(
-          "INSERT INTO publication_results (id, created_at, payload) VALUES (?, ?, ?)"
-        ).bind(item.id, item.date, item.data).run();
+        await env.DATA_DB.prepare("INSERT INTO publication_results (id, created_at, payload) VALUES (?, ?, ?)").bind(item.id, item.date, item.data).run();
         return json({ item }, 201);
       }
 
       if (url.pathname === "/api/insight" && request.method === "POST") {
+        stage = "insight_rate_limit";
         if (await rateLimited(env.AI_LIMIT, "insightlab-owner", "ai:" + ip, 4)) return json({ error: "Límite de análisis alcanzado. Espera un minuto." }, 429);
         if (!env.GEMINI_API_KEY) return json({ error: "Falta configurar GEMINI_API_KEY en el backend." }, 503);
         if (!env.DATA_DB) return json({ error: "Base de datos de control no configurada." }, 503);
+        stage = "insight_daily_usage";
         const dailyAi = await consumeDaily(env, "ai", 25);
         if (dailyAi === null) return json({ error: "Se alcanzó el límite diario de análisis de IA (25). Vuelve a intentarlo mañana." }, 429);
+        stage = "insight_parse_input";
         const body = await request.json().catch(() => null);
         if (!body || typeof body !== "object") return json({ error: "Solicitud inválida." }, 400);
         const name = body.module;
@@ -200,6 +200,7 @@ export default {
         if (!input) return json({ error: "Falta el texto a analizar." }, 400);
         if (input.length > MAX_INPUT) return json({ error: "El texto supera el límite permitido." }, 413);
 
+        stage = "insight_images";
         const parts = [{ text: input }];
         const images = Array.isArray(body.images) ? body.images.slice(0, MAX_IMAGES) : [];
         for (const item of images) {
@@ -209,9 +210,7 @@ export default {
               parts.push({ text: "Miniatura de referencia: " + image.label });
               parts.push({ inlineData: image.inlineData });
             }
-          } catch (_) {
-            // A failed thumbnail must not prevent text analysis.
-          }
+          } catch (_) {}
         }
 
         const ask = thinking => timed("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent", {
@@ -224,9 +223,12 @@ export default {
           })
         }, 90000);
 
+        stage = "gemini_request";
         let response = await ask(true);
+        stage = "gemini_response";
         let data = await response.json().catch(() => null);
         if (response.status === 400 && /thinking/i.test(JSON.stringify(data || {}))) {
+          stage = "gemini_retry";
           response = await ask(false);
           data = await response.json().catch(() => null);
         }
@@ -243,7 +245,10 @@ export default {
       return json({ error: "Ruta no encontrada." }, 404);
     } catch (error) {
       const timeout = error && error.name === "AbortError";
-      return json({ error: timeout ? "El servicio tardó demasiado. Inténtalo de nuevo." : "Error interno del backend." }, timeout ? 504 : 500);
+      const rawMessage = String(error && error.message || "Unknown error");
+      const safeMessage = [env.YOUTUBE_API_KEY, env.GEMINI_API_KEY, env.APP_TOKEN].filter(Boolean).reduce((s, secret) => s.split(secret).join("[REDACTED]"), rawMessage).slice(0, 300);
+      console.error("InsightLab backend exception", { stage, name: String(error && error.name || "Error"), message: safeMessage });
+      return json({ error: timeout ? "El servicio tardó demasiado. Inténtalo de nuevo." : "Error interno del backend.", diagnostic: stage }, timeout ? 504 : 500);
     }
   }
 };
