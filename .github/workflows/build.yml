@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [main, master, insightlab-five-modules]
+    branches: [main, master, insightlab-five-modules, insightlab-hardening-viral-learning]
   workflow_dispatch:
 jobs:
   build:
