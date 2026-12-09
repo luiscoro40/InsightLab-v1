@@ -1,0 +1,26 @@
+# InsightLab — seguridad y flujo de aprendizaje
+
+## Backend
+El Worker de producción se mantiene como `insightlab-api`. Secretos obligatorios:
+- `APP_TOKEN`: código privado del usuario.
+- `GEMINI_API_KEY`: clave privada de Gemini.
+- `YOUTUBE_API_KEY`: clave privada de YouTube Data API.
+
+No se aceptan llaves de proveedores desde el cliente. El APK solo envía el código privado. `/health`, YouTube y Gemini requieren autenticación. La aplicación mantiene el código de acceso en memoria de sesión y no lo guarda en localStorage.
+
+## Protección de consumo
+El Worker aplica límites por IP y ventana en memoria por instancia: 45 llamadas YouTube/minuto, 5 llamadas IA/minuto y 30 comprobaciones/minuto. Estos límites son una defensa inicial, no una cuota diaria persistente ni un sustituto de reglas de rate limiting de Cloudflare. Para blindaje de producción se debe añadir rate limiting en el borde y un presupuesto persistente por usuario.
+
+## Investigación viral
+Radar Viral recoge metadatos públicos de YouTube. Clasifica usando vistas totales, vistas/día, vistas relativas a suscriptores e interacción pública. La puntuación es un índice comparativo, no una probabilidad de viralidad ni prueba causal.
+
+Las miniaturas de los videos seleccionados se obtienen de hosts oficiales de imágenes de YouTube, se validan en el Worker y se envían a Gemini como imágenes para análisis visual. El analizador no ve el video completo. Las transcripciones de terceros no están disponibles en la API pública normal; el creador puede aportar texto/subtítulos para analizar estructura, ganchos y ritmo.
+
+## Trazabilidad
+La salida de Inteligencia Creativa incluye enlaces de referencia, patrones observados, hipótesis y límites. StoryLab recibe esa salida junto con la historia personal y las transcripciones aportadas, de modo que el guion puede mostrar de dónde procede cada técnica narrativa. No se copian frases, títulos ni escenas.
+
+## Módulo 5
+Guarda un historial local de publicaciones propias y permite comparar resultados. Los datos privados de retención solo se deben incorporar desde la cuenta del propietario mediante YouTube Analytics OAuth. El historial actual permanece en el dispositivo, no en la nube.
+
+## Android
+Se usa WebViewAssetLoader, se deshabilita el acceso a archivos y contenido, se bloquea contenido mixto y tráfico HTTP claro, y se deshabilitan copias de seguridad de datos de la app.
