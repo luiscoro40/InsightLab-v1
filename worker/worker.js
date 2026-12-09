@@ -59,6 +59,17 @@ async function rateLimited(binding, key, fallbackKey, max) {
   return limited(fallbackKey, max);
 }
 
+async function consumeDaily(env, category, maximum) {
+  if (!env.DATA_DB) throw new Error("DATA_DB no está configurada.");
+  const day = new Date().toISOString().slice(0, 10);
+  const row = await env.DATA_DB.prepare(
+    "INSERT INTO api_usage (usage_date, category, count) VALUES (?, ?, 1) " +
+    "ON CONFLICT(usage_date, category) DO UPDATE SET count = count + 1 " +
+    "WHERE count < ? RETURNING count"
+  ).bind(day, category, maximum).first();
+  return row ? row.count : null;
+}
+
 async function timed(url, init, ms) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -113,15 +124,22 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       if (await rateLimited(env.HEALTH_LIMIT, "insightlab-owner", "health:" + ip, 30)) return json({ error: "Demasiadas comprobaciones. Espera un minuto." }, 429);
       return json({ ok: true, service: "InsightLab API", provider: "Google Gemini", model: MODEL,
-        youtubeConfigured: !!env.YOUTUBE_API_KEY, geminiConfigured: !!env.GEMINI_API_KEY, protected: true });
+        youtubeConfigured: !!env.YOUTUBE_API_KEY, geminiConfigured: !!env.GEMINI_API_KEY, dataConfigured: !!env.DATA_DB, protected: true });
     }
 
     try {
       if (url.pathname === "/api/youtube" && request.method === "GET") {
         if (await rateLimited(env.YOUTUBE_LIMIT, "insightlab-owner", "youtube:" + ip, 30)) return json({ error: "Límite de consultas alcanzado. Espera un minuto." }, 429);
         if (!env.YOUTUBE_API_KEY) return json({ error: "Falta configurar YOUTUBE_API_KEY como secreto del backend. La llave ya no se acepta desde el teléfono." }, 503);
+        if (!env.DATA_DB) return json({ error: "Base de datos de control no configurada." }, 503);
         const endpoint = url.searchParams.get("endpoint");
         if (!YT_ENDPOINTS.has(endpoint)) return json({ error: "Consulta de YouTube no permitida." }, 400);
+        const totalUsage = await consumeDaily(env, "youtube_total", 300);
+        if (totalUsage === null) return json({ error: "Se alcanzó el límite diario de consultas a YouTube (300). Vuelve a intentarlo mañana." }, 429);
+        if (endpoint === "search") {
+          const searchUsage = await consumeDaily(env, "youtube_search", 25);
+          if (searchUsage === null) return json({ error: "Se alcanzó el límite diario de búsquedas de YouTube (25). Vuelve a intentarlo mañana." }, 429);
+        }
         const params = new URLSearchParams(url.searchParams);
         params.delete("endpoint");
         params.delete("key");
@@ -132,9 +150,38 @@ export default {
         return json(data);
       }
 
+      if (url.pathname === "/api/results" && request.method === "GET") {
+        if (!env.DATA_DB) return json({ error: "Base de datos de resultados no configurada." }, 503);
+        const rows = await env.DATA_DB.prepare(
+          "SELECT id, created_at, payload FROM publication_results ORDER BY created_at DESC LIMIT 50"
+        ).all();
+        const items = (rows.results || []).map(row => ({
+          id: row.id,
+          date: row.created_at,
+          data: row.payload
+        }));
+        return json({ items });
+      }
+
+      if (url.pathname === "/api/results" && request.method === "POST") {
+        if (!env.DATA_DB) return json({ error: "Base de datos de resultados no configurada." }, 503);
+        const body = await request.json().catch(() => null);
+        const data = body && typeof body.data === "string" ? body.data.trim() : "";
+        if (!data) return json({ error: "Faltan las métricas de la publicación." }, 400);
+        if (data.length > 12000) return json({ error: "Las métricas superan el tamaño permitido." }, 413);
+        const item = { id: crypto.randomUUID(), date: new Date().toISOString(), data };
+        await env.DATA_DB.prepare(
+          "INSERT INTO publication_results (id, created_at, payload) VALUES (?, ?, ?)"
+        ).bind(item.id, item.date, item.data).run();
+        return json({ item }, 201);
+      }
+
       if (url.pathname === "/api/insight" && request.method === "POST") {
         if (await rateLimited(env.AI_LIMIT, "insightlab-owner", "ai:" + ip, 4)) return json({ error: "Límite de análisis alcanzado. Espera un minuto." }, 429);
         if (!env.GEMINI_API_KEY) return json({ error: "Falta configurar GEMINI_API_KEY en el backend." }, 503);
+        if (!env.DATA_DB) return json({ error: "Base de datos de control no configurada." }, 503);
+        const dailyAi = await consumeDaily(env, "ai", 25);
+        if (dailyAi === null) return json({ error: "Se alcanzó el límite diario de análisis de IA (25). Vuelve a intentarlo mañana." }, 429);
         const body = await request.json().catch(() => null);
         if (!body || typeof body !== "object") return json({ error: "Solicitud inválida." }, 400);
         const name = body.module;
