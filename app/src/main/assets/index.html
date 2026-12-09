@@ -7,34 +7,80 @@ button{font:inherit;font-weight:600;padding:12px 16px;border:0;border-radius:8px
 button:disabled{opacity:.5}.err{color:#b00020;font-weight:600}.card{border-bottom:1px solid #e3e3e3;padding:8px 0;font-size:.92em}
 .card a{color:#0b57d0;font-weight:600;text-decoration:none}.card small,small{color:#666}pre{white-space:pre-wrap;background:#f7f7f9;padding:10px;border-radius:8px;font:inherit;font-size:.92em}
 </style><main><h1>Insight Lab</h1>
-<section><h2>Paso 1 · Claves</h2><input id="yk" type="password" placeholder="Clave YouTube Data API v3"><input id="ck" type="password" placeholder="Clave API de Anthropic (Claude)">
-<button onclick="saveKeys()">Guardar</button><span id="ks"></span><br><small>Se guardan solo en este teléfono.</small></section>
+<section><h2>Conexión segura</h2><p>La IA utiliza Google Gemini. Tu llave de YouTube se guarda localmente en este teléfono y se envía al backend solo para consultar YouTube.</p><input id="youtubeKey" type="password" placeholder="Pega aquí tu llave de YouTube Data API"><button onclick="saveYoutubeKey()">Guardar llave de YouTube</button> <input id="appToken" type="password" placeholder="Código de acceso (solo si lo activaste en el backend)"><button onclick="saveToken()">Guardar código</button> <button onclick="checkBackend()">Comprobar conexión</button> <span id="ks">Sin comprobar</span><div id="backendStatus"></div></section>
 <section><h2>Paso 2 · Buscar y analizar</h2><input id="q" placeholder="Tema, ej: bajar de peso estudios"><select id="days"><option value="90">Últimos 3 meses</option><option value="365" selected>Último año</option><option value="1095">3 años</option></select><select id="dur"><option value="medium" selected>Videos de 4 a 20 min</option><option value="long">Videos de más de 20 min</option><option value="">Cualquiera (incluye Shorts)</option></select>
 <input id="reg" placeholder="País (PA, MX, ES… opcional)"><button onclick="run(this,'res',doSearch)">Buscar y analizar</button><button onclick="run(this,'ins',doInsight)">¿Por qué funcionan? (IA)</button>
 <div id="res"></div><div id="ins"></div></section>
 <section><h2>Paso 3 · Mejor nicho</h2><div id="nl"></div><button onclick="run(this,'nres',doNiches)">Puntuar nichos</button><div id="nres"></div>
 <small>RPM = estimación de terceros; YouTube no publica ingresos de otros canales.</small></section>
 <section><h2>Paso 4 · Guion original</h2><input id="tp" placeholder="Tema del video"><input id="mn" type="number" value="8" min="1" max="30">
-<textarea id="ev" rows="5" placeholder="Evidencia (obligatoria en salud): un estudio por línea: autor, año, tipo, resultado"></textarea>
-<button onclick="run(this,'sc',doScript)">Crear guion</button><div id="sc"></div></section></main>
+<textarea id="ev" rows="5" placeholder="Detalles adicionales de tu historia: comidas, fechas, exámenes, recuerdos y experiencias (no inventar lo que falte)"></textarea>
+<textarea id="tkrefs" rows="4" placeholder="Referencias de TikTok: pega enlaces comparables y, si puedes, vistas, likes, comentarios y fecha. No se consultan automáticamente; se analizarán como datos aportados por ti."></textarea>
+<button onclick="run(this,'sc',doScript)">Crear guion</button><div id="sc"></div></section><section><h2>Módulo 3 · Inteligencia Creativa</h2><p>Compara patrones y propone experimentos originales a partir de los contenidos encontrados.</p><p><b>Filtro editorial permanente activo:</b> analogías claras para explicar temas complejos, experimentos breves con una métrica antes/después, promesas responsables, títulos diferenciados y entrega de valor en los primeros 60 segundos. InsightLab señalará riesgos de repetición y clickbait vacío.</p><button onclick="run(this,'creative',doCreative)">Extraer patrones y experimentos</button><div id="creative"></div></section><section><h2>Módulo 5 · Centro de Resultados</h2><p>Introduce métricas de tus propias publicaciones para compararlas. No se inventan datos.</p><textarea id="ownMetrics" rows="5" placeholder="Plataforma, título, fecha, vistas, likes, comentarios, duración y retención propia si está disponible..."></textarea><button onclick="run(this,'resultsOut',doResults)">Analizar mis resultados</button><div id="resultsOut"></div></section></main>
 <script>
 const NICHES={"Adelgazar con evidencia":{q:"bajar de peso estudios científicos",rpm:[1.2,5],r:"ALTO"},"Ciencia y educación":{q:"ciencia explicada curiosidades",rpm:[3,10],r:"BAJO"},"Piel y belleza con evidencia":{q:"cuidado de la piel dermatología explicada",rpm:[2,6],r:"MEDIO"},"Sonar bien en vivo":{q:"cómo sonar bien en vivo mezcla de audio",rpm:[1.3,3],r:"BAJO"},"Piano y canto":{q:"aprender piano y canto técnica",rpm:[1.3,3],r:"BAJO"}};
 const STOP=new Set("de la el en y a los las un una que por para con del al se su es lo como mas más tu te mi me no si sin sobre este esta esto ya o u e muy pero le les the of to and in for".split(" "));
-const GUARD=`Eres guionista de YouTube en español neutro. Reglas obligatorias:
-1. Contenido ORIGINAL: usa solo los PATRONES (gancho, ritmo, estructura) del análisis; nunca frases ni ideas copiadas de otro video.
-2. Narrador transparente: jamás te presentes como médico, doctor o experto humano; habla de lo que dicen los estudios.
-3. Salud/adelgazar: solo afirmaciones respaldadas por la lista de EVIDENCIA del usuario, cada una con fuente (autor, año, tipo de estudio). Si falta respaldo, escribe [FALTA FUENTE] y no inventes. Compara el método probado con los 'fakes' y lo que dicen los estudios de ambos. La cirugía bariátrica se menciona como opción solo si un especialista la indica, con sus riesgos. Cierra con aviso: información general, consulta a tu médico.
-4. Prohibidos titulares falsos y manipulación emocional. Persuade con curiosidad, historia y valor real.
-5. Estructura: gancho en los primeros 10 s, un giro o dato sorpresa cada ~60 s y cierre con una pregunta concreta que invite a opinar.
-Entrega: 3 títulos, texto de miniatura (máx. 5 palabras), guion con tiempos y una imagen sugerida por escena, y descripción con las fuentes.`;
+const GUARD=`Eres director creativo y estratega de viralidad multiplataforma. El objetivo es diseñar contenido con máximo potencial de alcance orgánico para YouTube, YouTube Shorts y TikTok, sin vender productos ni servicios.
+
+PRINCIPIO CENTRAL:
+Analiza los videos de alto rendimiento investigados por el usuario. Identifica patrones observables: gancho, curiosidad, conflicto, emoción, ritmo, duración, estructura, cambios visuales, texto en pantalla, título, miniatura y cierre. Después adapta esos mecanismos narrativos a la historia personal REAL del protagonista. No copies videos ajenos ni prometas viralidad.
+
+HISTORIA PERSONAL DISPONIBLE:
+- Llegó a pesar aproximadamente 163 kg, usaba ropa talla 7XL y mide 1,65 m.
+- Su proceso estuvo vinculado a un programa de atención bariátrica de la Universidad Central de Venezuela.
+- Pasó por evaluaciones médicas y psiquiátricas. No se ha confirmado el número exacto de exámenes.
+- Fue atendido por tres nutricionistas del programa y pagó consultas con dos nutricionistas particulares.
+- Probó dietas bajas en calorías, alimentación centrada en proteínas, comer cada dos horas y posteriormente espaciar la alimentación aproximadamente de las 18:00 a las 10:00.
+- Antes de la cirugía había perdido alrededor de 60 kg y llegó aproximadamente a 105 kg. Después de la cirugía bariátrica llegó a aproximadamente 65 kg.
+- Después de la operación recuerda comer porciones muy pequeñas, incluso recipientes pequeños de Gerber, cada dos horas.
+- Le costaba realizar su higiene personal después de ir al baño y tenía que apoyarse contra una pared.
+- Relató somnolencia incluso estando de pie y la sensación de que el oxígeno no llegaba al cerebro. Son sensaciones personales, no diagnósticos.
+- Recuerda que sus análisis de sangre salían "totalmente sanos".
+- Para viajar en autobús necesitaba comprar dos puestos; en un avión no podía compartir normalmente una fila de tres asientos.
+- En el automóvil necesitaba un asiento delantero corrido; el volante presionaba su abdomen y tenía dificultad para alcanzar los pedales.
+- Ir a la playa le producía vergüenza. En fiestas buscaba ocultarse con camisas negras enormes.
+- Existen fotografías reales del antes y después que podrán incorporarse cuando el usuario las aporte.
+
+REGLAS:
+1. No inventes hechos, fechas, duración, comidas, exámenes, diagnósticos ni detalles de fotografías. Si falta un dato, omítelo o pregunta.
+2. La historia es testimonial. No la conviertas en una revisión científica ni añadas bibliografía médica innecesaria.
+3. No presentes el resultado como receta universal, promesa ni recomendación médica.
+4. No copies frases, escenas distintivas, títulos ni guiones de otros creadores. Extrae mecanismos narrativos generales y transfórmalos.
+5. Separa observaciones de hipótesis. Las vistas y métricas muestran rendimiento, pero no prueban por sí solas por qué un video se hizo viral.
+6. No juzgues ni ridiculices al protagonista. No vendas nada. El objetivo es alcance orgánico, retención, conversación e identificación.
+
+MULTIPLATAFORMA:
+- YouTube largo: historia completa con tensión, contexto, progresión y recompensa emocional.
+- YouTube Shorts: piezas verticales independientes, cada una centrada en un momento poderoso, gancho inmediato y final que despierte curiosidad.
+- TikTok: versiones nativas, conversacionales, ágiles y auténticas, con una idea emocional clara por publicación.
+- No recortes simplemente el mismo video para todas las plataformas. Diseña versiones nativas usando el mismo material.
+- Propón pruebas A/B de ganchos, aperturas y textos en pantalla. Indica qué métricas permitirían comparar los resultados.
+- Evalúa vistas en relación con fecha, duración, vistas por día, tamaño del canal e interacción; usa retención y compartidos solo cuando estén disponibles.
+- No llames "viral" a un video solo por su número absoluto de vistas. No prometas que el nuestro será viral.
+
+ENTREGA:
+A. Patrones que realmente aparecen en los videos analizados, separando observaciones e hipótesis.
+B. Patrones que pueden adaptarse a esta historia y los que no conviene copiar.
+C. Tres conceptos creativos basados en esos patrones.
+D. Versiones específicas para YouTube largo, Shorts y TikTok: gancho, duración sugerida, estructura, ritmo, texto en pantalla, imágenes y cierre.
+E. Pruebas A/B y métricas para comparar.
+F. Integración de fotografías y recuerdos reales en los momentos adecuados.
+G. Datos de rendimiento o información personal que falten, sin inventarlos.`;
+const EDITORIAL_FILTERS=`FILTRO EDITORIAL PERMANENTE — APLICAR A IDEAS, ANÁLISIS, TÍTULOS, MINIATURAS Y GUIONES:
+1. MEDIADOR NEUTRO (DESDRAMATIZACIÓN): explica conceptos densos mediante analogías visuales externas, personajes neutrales o esquemas sencillos. Evita tecnicismos intimidantes y no simplifiques hasta volver falsa la explicación.
+2. PRUEBA DE FINITUD (CONTENEDOR TEMPORAL ESTRICTO): cuando propongas un experimento, delimítalo en una fase breve y realista, define qué se observará y compara una métrica antes/después. No presentes el plazo como garantía de transformación ni como prescripción médica.
+3. PROMESAS RESPONSABLES: evita prometer cambios profundos en pocos días, resultados garantizados, curas o transformaciones que los datos no demuestren. Formula expectativas honestas y proporcionales a la evidencia.
+4. DIFERENCIACIÓN EDITORIAL: no repitas mecánicamente fórmulas de miniaturas y títulos como "abdomen plano" o "quema grasa". Busca un ángulo conceptual propio, específico y reconocible, sin imitar a canales grandes.
+5. ENTREGA POST-CLIC: si el gancho usa una negación fuerte o abre una pregunta, entrega en los primeros 60 segundos una explicación, contexto o utilidad real que responda a la promesa. Nunca uses clickbait vacío.
+6. CONTROL DE EVIDENCIA: separa hechos observados, hipótesis y recomendaciones. Las métricas públicas no demuestran causalidad; no inventes retención, compartidos ni resultados clínicos.
+7. SEGURIDAD Y DIGNIDAD: en salud y experiencias personales, no conviertas estrategias narrativas en consejos médicos. No avergüences, estigmatices ni responsabilices al público por su condición.
+Antes de aprobar una propuesta, realiza una comprobación breve: ¿promesa honesta?, ¿ángulo diferenciado?, ¿entrega temprana?, ¿analogía clara si hace falta?, ¿experimento acotado y medible si se propone? Señala cualquier riesgo y corrígelo.`;
 let LAST={rows:[],an:null};
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const K=k=>localStorage.getItem(k)||"",nf=x=>Number(x).toLocaleString('es');
-async function jget(u){const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);return j}
-function yt(ep,p){if(!K('yk'))throw new Error('Falta la clave de YouTube (Paso 1).');return jget('https://www.googleapis.com/youtube/v3/'+ep+'?'+new URLSearchParams({...p,key:K('yk')}))}
-async function claude(system,user,mt){if(!K('ck'))throw new Error('Falta la clave de Claude (Paso 1).');
-const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':K('ck'),'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:mt||2500,system,messages:[{role:'user',content:user}]})});
-const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||r.status);return j.content.map(b=>b.text||'').join('')}
+const API='https://insightlab-api.luiscoro40.workers.dev';const K=k=>localStorage.getItem(k)||'';const nf=x=>Number(x).toLocaleString('es');
+async function jget(u,headers={}){const r=await fetch(u,{headers});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((typeof j.error==='string'?j.error:j.error&&j.error.message)||('Error '+r.status));return j}
+function yt(ep,p){const headers={};if(K('yk'))headers['X-YouTube-Key']=K('yk');if(K('tk'))headers['X-App-Token']=K('tk');return jget(API+'/api/youtube?endpoint='+encodeURIComponent(ep)+'&'+new URLSearchParams(p),headers)}
+async function ai(moduleName,system,user,mt){const r=await fetch(API+'/api/insight',{method:'POST',headers:{'content-type':'application/json',...(K('tk')?{'X-App-Token':K('tk')}:{})},body:JSON.stringify({module:moduleName,input:system+'\n\n'+EDITORIAL_FILTERS+'\n\n'+user})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((typeof j.error==='string'?j.error:j.error&&j.error.message)||('Error '+r.status));if(!j.text)throw new Error('La IA no devolvió texto. Inténtalo de nuevo.');return j.text}
 const dur=s=>{const m=/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(s||'')||[];return(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)};
 const med=a=>{if(!a.length)return 0;a=[...a].sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
 async function search(q,days,region,pages,vd){const after=new Date(Date.now()-days*864e5).toISOString().slice(0,19)+'Z';let ids=[],tok='';
@@ -52,19 +98,31 @@ const pct=(f,L)=>Math.round(100*L.filter(f).length/Math.max(L.length,1)),num=r=>
 const words={};for(const r of w)for(const x of new Set(r.title.toLowerCase().match(/[a-záéíóúñü]{4,}/g)||[]))if(!STOP.has(x))words[x]=(words[x]||0)+1;
 const bk={'Short (hasta 60 s)':0,'1-8 min':0,'8-20 min':0,'20+ min':0};for(const r of w){const d=r.dur;bk[d<=60?'Short (hasta 60 s)':d<=480?'1-8 min':d<=1200?'8-20 min':'20+ min']++}
 return{videos:rows.length,ganadores:k,largo_titulo:Math.round(med(w.map(r=>r.title.length))),con_numero:{ganadores:pct(num,w),todos:pct(num,rows)},con_pregunta:{ganadores:pct(qs,w),todos:pct(qs,rows)},duracion_ganadores:bk,engagement_pct:{ganadores:+med(w.map(r=>r.eng)).toFixed(1),todos:+med(rows.map(r=>r.eng)).toFixed(1)},vistas_mediana:med(rows.map(r=>r.views)),palabras_clave:Object.entries(words).sort((a,b)=>b[1]-a[1]).slice(0,15)}}
-async function run(btn,out,fn){const t=btn.textContent;btn.disabled=true;btn.textContent='Trabajando…';try{await fn()}catch(e){$(out).innerHTML='<p class="err">'+esc(e.message)+'</p>'}btn.disabled=false;btn.textContent=t}
-function saveKeys(){if($('yk').value)localStorage.setItem('yk',$('yk').value.trim());if($('ck').value)localStorage.setItem('ck',$('ck').value.trim());$('yk').value=$('ck').value='';$('ks').textContent=' ✔ guardado'}
-async function doSearch(){const rows=await search($('q').value,+$('days').value,$('reg').value.trim().toUpperCase(),2,$('dur').value);LAST={rows,an:analyze(rows)};const a=LAST.an;if(!a){$('res').innerHTML='<p>Sin resultados.</p>';return}
+async function run(btn,out,fn){const t=btn.textContent;btn.disabled=true;btn.textContent='Trabajando…';try{await fn()}catch(e){let m=e.message;if(/Failed to fetch|NetworkError|Load failed/i.test(m))m='No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';$(out).innerHTML='<p class="err">'+esc(m)+'</p>'}btn.disabled=false;btn.textContent=t}
+function saveYoutubeKey(){const v=$('youtubeKey').value.trim();if(!v){$('ks').textContent='Pega primero tu llave';return}localStorage.setItem('yk',v);$('youtubeKey').value='';$('ks').textContent='✔ llave de YouTube guardada en este teléfono'}
+function saveToken(){const v=$('appToken').value.trim();if(!v){$('ks').textContent='Pega primero el código';return}localStorage.setItem('tk',v);$('appToken').value='';$('ks').textContent='✔ código de acceso guardado'}
+async function checkBackend(){try{const h=await jget(API+'/health');$('ks').textContent=h.ok?' ✔ backend conectado':'No disponible';$('backendStatus').innerHTML='<small>API: activa · YouTube: '+(h.youtubeConfigured||!!K('yk')?'llave disponible':'falta llave de YouTube')+' · Gemini: '+(h.geminiConfigured?'Gemini configurado':'falta configurar Gemini')+' · Acceso: '+(h.protected?'protegido con código':'ABIERTO (sin código)')+'</small>'}catch(e){$('ks').textContent='Error de conexión';$('backendStatus').innerHTML='<p class=err>'+esc(e.message)+'</p>'}}
+async function doSearch(){if(!$('q').value.trim())throw new Error('Escribe primero el tema que quieres investigar.');const rows=await search($('q').value,+$('days').value,$('reg').value.trim().toUpperCase(),2,$('dur').value);LAST={rows,an:analyze(rows)};const a=LAST.an;if(!a){$('res').innerHTML='<p>Sin resultados.</p>';return}
 $('res').innerHTML='<p><b>'+a.videos+'</b> videos. Los '+a.ganadores+' mejores (vistas frente al tamaño del canal): título de ~'+a.largo_titulo+' letras; con número '+a.con_numero.ganadores+'% (todos '+a.con_numero.todos+'%); con pregunta '+a.con_pregunta.ganadores+'% (todos '+a.con_pregunta.todos+'%); interacción '+a.engagement_pct.ganadores+'% (todos '+a.engagement_pct.todos+'%). Duración: '+esc(JSON.stringify(a.duracion_ganadores))+'. Palabras: '+a.palabras_clave.map(x=>esc(x[0])+'('+x[1]+')').join(', ')+'</p>'+
 rows.slice(0,40).map(r=>'<div class="card"><a href="https://youtu.be/'+r.id+'">'+esc(r.title)+'</a><br><small>'+esc(r.channel)+' · '+nf(r.views)+' vistas · '+nf(r.subs)+' subs · '+nf(r.vpd)+'/día · '+r.outlier+'× el canal · '+Math.round(r.dur/60)+' min · interacción '+r.eng+'%</small></div>').join('')}
 async function doInsight(){if(!LAST.rows.length)throw new Error('Primero haz una búsqueda (Paso 2).');const top=LAST.rows.slice(0,15).map(r=>({title:r.title,channel:r.channel,views:r.views,subs:r.subs,days:r.days,dur:r.dur,eng:r.eng}));
-const t=await claude('Eres analista de contenido de YouTube. Responde en español, claro y concreto.','Videos con mejor rendimiento relativo (vistas frente al tamaño del canal) y sus patrones:\n'+JSON.stringify(top)+'\n\n'+JSON.stringify(LAST.an)+'\n\nExplica POR QUÉ funcionan: gancho, curiosidad, emoción, formato y duración. Luego da 5 patrones aplicables de forma ORIGINAL (sin copiar ideas ni frases) y 3 señales de riesgo de contenido repetitivo.');$('ins').innerHTML='<pre>'+esc(t)+'</pre>'}
+const t=await ai('analyzer','Eres analista de contenido de YouTube. Responde en español, claro y concreto.','Videos con mejor rendimiento relativo (vistas frente al tamaño del canal) y sus patrones:\n'+JSON.stringify(top)+'\n\n'+JSON.stringify(LAST.an)+'\n\nExplica POR QUÉ funcionan: gancho, curiosidad, emoción, formato y duración. Luego da 5 patrones aplicables de forma ORIGINAL (sin copiar ideas ni frases) y 3 señales de riesgo de contenido repetitivo.');$('ins').innerHTML='<pre>'+esc(t)+'</pre>'}
 async function doNiches(){const names=[...document.querySelectorAll('.nn:checked')].map(x=>x.value),out=[];
 for(const n of names){const nv=NICHES[n],rows=await search(nv.q,365,'',1,'medium'),w=rows.slice(0,Math.max(3,rows.length>>2)),mo=med(w.map(r=>r.outlier)),mid=(nv.rpm[0]+nv.rpm[1])/2,f=nv.r=='ALTO'?.6:nv.r=='MEDIO'?.85:1;
 out.push({n,v:med(rows.map(r=>r.views)),o:mo.toFixed(2),rpm:nv.rpm.join('-')+' USD',g:Math.round(mid*100),r:nv.r,p:+(mo*mid*f).toFixed(2)})}
 out.sort((a,b)=>b.p-a.p);$('nres').innerHTML=out.map((x,i)=>'<div class="card"><b>'+(i+1)+'. '+esc(x.n)+'</b> · puntaje '+x.p+'<br><small>Vistas medianas '+nf(x.v)+' · fuerza ganadores '+x.o+'× · RPM '+x.rpm+' · ~'+x.g+' USD por 100k vistas · riesgo de política '+x.r+'</small></div>').join('')}
-async function doScript(){const u='TEMA: '+$('tp').value+'\nDURACIÓN: '+$('mn').value+' minutos\nANÁLISIS DE PATRONES:\n'+JSON.stringify(LAST.an)+'\nEVIDENCIA (estudios aprobados por el usuario):\n'+($('ev').value||'(ninguna)');
-$('sc').innerHTML='<pre>'+esc(await claude(GUARD,u,4000))+'</pre>'}
+async function doCreative(){
+if(!LAST.rows.length)throw new Error('Primero realiza una búsqueda en Radar Viral.');
+const sample=LAST.rows.slice(0,20).map(r=>({title:r.title,views:r.views,subs:r.subs,days:r.days,duration_seconds:r.dur,engagement_percent:r.eng,url:'https://youtu.be/'+r.id}));
+const t=await ai('intelligence',GUARD,'MISIÓN DE INTELIGENCIA CREATIVA: no escribas todavía el guion completo. Analiza el conjunto de videos y entrega: 1) mecanismos de viralidad que se repiten y evidencia concreta en la muestra; 2) diferencias entre rendimiento absoluto y rendimiento extraordinario relativo al tamaño del canal; 3) hipótesis separadas de observaciones; 4) qué mecanismos se pueden adaptar a la historia personal y cuáles no; 5) tres conceptos originales; 6) matriz de adaptación para YouTube largo, Shorts y TikTok; 7) pruebas A/B y métricas. No inventes retención, compartidos ni datos privados.\nMUESTRA:\n'+JSON.stringify(sample)+'\nESTADÍSTICAS:\n'+JSON.stringify(LAST.an),4000);
+$('creative').innerHTML='<pre>'+esc(t)+'</pre>';
+}
+async function doResults(){const data=$('ownMetrics').value.trim();if(!data)throw new Error('Introduce métricas de tus publicaciones.');const t=await ai('results','Analista de rendimiento. Calcula solo lo que permitan los datos; separa observaciones, hipótesis y recomendaciones.','Analiza estas métricas de publicaciones propias. Compara, calcula cambios cuando haya fechas/periodos comparables y propone próximos experimentos.\n'+data,3500);$('resultsOut').innerHTML='<pre>'+esc(t)+'</pre>'}
+async function doScript(){
+if(!$('tp').value.trim())throw new Error('Escribe el tema del video.');if(!LAST.rows.length)throw new Error('Primero haz una búsqueda en el Paso 2 para que el guion use datos reales.');
+const u='OBJETIVO: alcance orgánico, retención y compartidos; no vender.\nTEMA: '+$('tp').value+'\nDURACIÓN OBJETIVO DE YOUTUBE LARGO: '+$('mn').value+' minutos\nANÁLISIS ESTADÍSTICO DE YOUTUBE:\n'+JSON.stringify(LAST.an)+'\nVIDEOS DE YOUTUBE CON MEJOR RENDIMIENTO:\n'+JSON.stringify(LAST.rows.slice(0,20).map(r=>({title:r.title,channel:r.channel,views:r.views,subs:r.subs,days:r.days,views_per_day:r.vpd,duration_seconds:r.dur,engagement_percent:r.eng,url:'https://youtu.be/'+r.id})))+'\nREFERENCIAS DE TIKTOK APORTADAS MANUALMENTE (no verificadas automáticamente):\n'+($('tkrefs').value||'(ninguna)')+'\nDATOS Y RECUERDOS PERSONALES ADICIONALES:\n'+($('ev').value||'(ninguno)');
+$('sc').innerHTML='<pre>'+esc(await ai('storylab',GUARD,u,4000))+'</pre>';
+}
 $('nl').innerHTML=Object.keys(NICHES).map(x=>'<label><input class="nn" type="checkbox" checked value="'+esc(x)+'" style="width:auto"> '+esc(x)+'</label><br>').join('');
-if(K('yk')||K('ck'))$('ks').textContent=' ✔ claves guardadas';
+checkBackend();
 </script></html>
