@@ -9,7 +9,7 @@ El Worker de producción se mantiene como `insightlab-api`. Secretos obligatorio
 No se aceptan llaves de proveedores desde el cliente. El APK solo envía el código privado. `/health`, YouTube y Gemini requieren autenticación. La aplicación mantiene el código de acceso en memoria de sesión y no lo guarda en localStorage.
 
 ## Protección de consumo
-El Worker aplica límites por IP y ventana en memoria por instancia: 45 llamadas YouTube/minuto, 5 llamadas IA/minuto y 30 comprobaciones/minuto. Estos límites son una defensa inicial, no una cuota diaria persistente ni un sustituto de reglas de rate limiting de Cloudflare. Para blindaje de producción se debe añadir rate limiting en el borde y un presupuesto persistente por usuario.
+El Worker usa bindings nativos de Cloudflare: 30 llamadas YouTube/minuto, 4 llamadas IA/minuto y 10 comprobaciones/minuto, con clave lógica del propietario. Los límites se aplican aproximadamente por centro de datos y pueden admitir exceso temporal mientras se actualizan los contadores. No equivalen a un presupuesto diario global estricto; no se afirma que protejan frente a todo consumo excesivo. El siguiente nivel es añadir presupuesto persistente diario y alertas de cuota.
 
 ## Investigación viral
 Radar Viral recoge metadatos públicos de YouTube. Clasifica usando vistas totales, vistas/día, vistas relativas a suscriptores e interacción pública. La puntuación es un índice comparativo, no una probabilidad de viralidad ni prueba causal.
