@@ -24,7 +24,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check --input-type=module < worker/worker.js
-          python3 -c "from pathlib import Path; import re; s=Path('app/src/main/assets/index.html').read_text(); scripts=re.findall(r'<script>(.*?)</script>', s, re.S); assert scripts, 'No inline script found'; print(chr(10).join(scripts)) | node --check --input-type=module
+          python3 scripts/check_inline_js.py
       - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
