@@ -227,13 +227,29 @@ export default {
         let response = await ask(true);
         stage = "gemini_response";
         let data = await response.json().catch(() => null);
+
+        // Retry transient Gemini overload/server errors with short backoff.
         if (response.status === 400 && /thinking/i.test(JSON.stringify(data || {}))) {
-          stage = "gemini_retry";
+          stage = "gemini_retry_thinking";
+          response = await ask(false);
+          data = await response.json().catch(() => null);
+        }
+        for (let attempt = 0; !response.ok && [429, 500, 502, 503, 504].includes(response.status) && attempt < 2; attempt++) {
+          stage = "gemini_retry_transient_" + (attempt + 1);
+          await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
           response = await ask(false);
           data = await response.json().catch(() => null);
         }
         if (!data) return json({ error: "Gemini devolvió una respuesta ilegible." }, 502);
-        if (!response.ok) return json({ error: (data.error && data.error.message) || "Error del proveedor Gemini.", providerStatus: response.status }, 502);
+        if (!response.ok) {
+          const overloaded = [429, 500, 502, 503, 504].includes(response.status);
+          return json({
+            error: overloaded
+              ? "Gemini está temporalmente saturado. Tu búsqueda se conservó; espera un minuto y vuelve a pulsar el análisis."
+              : ((data.error && data.error.message) || "Error del proveedor Gemini."),
+            providerStatus: response.status
+          }, 502);
+        }
         const candidate = data.candidates && data.candidates[0];
         const output = ((candidate && candidate.content && candidate.content.parts) || []).map(p => p.text || "").join("").trim();
         if (!output) {
