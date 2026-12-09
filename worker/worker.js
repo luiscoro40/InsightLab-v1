@@ -123,8 +123,18 @@ export default {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     if (url.pathname === "/health" && request.method === "GET") {
       if (await rateLimited(env.HEALTH_LIMIT, "insightlab-owner", "health:" + ip, 30)) return json({ error: "Demasiadas comprobaciones. Espera un minuto." }, 429);
+      let usage = { ai: 0, youtube_search: 0, youtube_total: 0 };
+      if (env.DATA_DB) {
+        const day = new Date().toISOString().slice(0, 10);
+        const rows = await env.DATA_DB.prepare(
+          "SELECT category, count FROM api_usage WHERE usage_date = ?"
+        ).bind(day).all();
+        for (const row of rows.results || []) usage[row.category] = row.count;
+      }
       return json({ ok: true, service: "InsightLab API", provider: "Google Gemini", model: MODEL,
-        youtubeConfigured: !!env.YOUTUBE_API_KEY, geminiConfigured: !!env.GEMINI_API_KEY, dataConfigured: !!env.DATA_DB, protected: true });
+        youtubeConfigured: !!env.YOUTUBE_API_KEY, geminiConfigured: !!env.GEMINI_API_KEY, dataConfigured: !!env.DATA_DB,
+        usage: { ai: usage.ai, aiLimit: 25, youtubeSearch: usage.youtube_search, youtubeSearchLimit: 25,
+          youtubeTotal: usage.youtube_total, youtubeTotalLimit: 300 }, protected: true });
     }
 
     try {
