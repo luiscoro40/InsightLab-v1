@@ -19,8 +19,10 @@ Laboratorio de inteligencia creativa multiplataforma. Aprende patrones observabl
 ## Seguridad
 - Las claves de Google Gemini y YouTube deben guardarse como secretos del backend, nunca en APK, HTML, JavaScript ni localStorage. El proveedor de IA de esta versión es Gemini (`gemini-3.8-flash`); Anthropic/Claude queda fuera.
 - La app Android solo llama al backend.
-- Antes de producción, proteger el backend con autenticación de usuario, límites robustos de consumo y cuotas. CORS no es autenticación.
-- Mantener cambios en la rama `insightlab-five-modules`; no modificar `main` hasta validar APK y flujo.
+- El Worker exige APP_TOKEN en /health, /api/youtube y /api/insight. La aplicación lo solicita al usuario y lo conserva solo en sessionStorage. CORS no es autenticación.
+- GEMINI_API_KEY y YOUTUBE_API_KEY son secretos del Worker; el cliente no puede enviarlos.
+- Los bindings nativos de Cloudflare limitan llamadas por propietario y centro de costo: IA 4/min, YouTube 30/min, health 10/min. Los límites nativos son aproximados por centro de datos, no un presupuesto diario estricto.
+- Los cambios de seguridad y aprendizaje se mantienen en `insightlab-hardening-viral-learning`; no se reemplaza `main` hasta validar APK y flujo.
 
 ## Backend existente
 Worker `insightlab-api` en Cloudflare. `GET /health` informa si están configurados `GEMINI_API_KEY` y `YOUTUBE_API_KEY`; `POST /api/insight` enruta a Gemini; `GET /api/youtube` enruta a YouTube Data API. Configurar ambos como Secrets desde Cloudflare Dashboard antes de probar. Gemini Free tier está sujeto a modelos elegibles y cuotas variables por proyecto.
