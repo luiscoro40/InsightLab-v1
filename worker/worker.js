@@ -51,6 +51,14 @@ function limited(key, max, periodMs = 60000) {
   return false;
 }
 
+async function rateLimited(binding, key, fallbackKey, max) {
+  if (binding && typeof binding.limit === "function") {
+    const result = await binding.limit({ key });
+    return !result.success;
+  }
+  return limited(fallbackKey, max);
+}
+
 async function timed(url, init, ms) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -103,14 +111,14 @@ export default {
 
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     if (url.pathname === "/health" && request.method === "GET") {
-      if (limited("health:" + ip, 30)) return json({ error: "Demasiadas comprobaciones. Espera un minuto." }, 429);
+      if (await rateLimited(env.HEALTH_LIMIT, "insightlab-owner", "health:" + ip, 30)) return json({ error: "Demasiadas comprobaciones. Espera un minuto." }, 429);
       return json({ ok: true, service: "InsightLab API", provider: "Google Gemini", model: MODEL,
         youtubeConfigured: !!env.YOUTUBE_API_KEY, geminiConfigured: !!env.GEMINI_API_KEY, protected: true });
     }
 
     try {
       if (url.pathname === "/api/youtube" && request.method === "GET") {
-        if (limited("youtube:" + ip, 45)) return json({ error: "Límite de consultas alcanzado. Espera un minuto." }, 429);
+        if (await rateLimited(env.YOUTUBE_LIMIT, "insightlab-owner", "youtube:" + ip, 30)) return json({ error: "Límite de consultas alcanzado. Espera un minuto." }, 429);
         if (!env.YOUTUBE_API_KEY) return json({ error: "Falta configurar YOUTUBE_API_KEY como secreto del backend. La llave ya no se acepta desde el teléfono." }, 503);
         const endpoint = url.searchParams.get("endpoint");
         if (!YT_ENDPOINTS.has(endpoint)) return json({ error: "Consulta de YouTube no permitida." }, 400);
@@ -125,7 +133,7 @@ export default {
       }
 
       if (url.pathname === "/api/insight" && request.method === "POST") {
-        if (limited("ai:" + ip, 5)) return json({ error: "Límite de análisis alcanzado. Espera un minuto." }, 429);
+        if (await rateLimited(env.AI_LIMIT, "insightlab-owner", "ai:" + ip, 4)) return json({ error: "Límite de análisis alcanzado. Espera un minuto." }, 429);
         if (!env.GEMINI_API_KEY) return json({ error: "Falta configurar GEMINI_API_KEY en el backend." }, 503);
         const body = await request.json().catch(() => null);
         if (!body || typeof body !== "object") return json({ error: "Solicitud inválida." }, 400);
