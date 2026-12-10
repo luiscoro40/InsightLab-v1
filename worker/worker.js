@@ -117,6 +117,7 @@ export default {
 
     if (!env.APP_TOKEN) return json({ error: "Acceso privado no configurado en el servidor." }, 503);
     const supplied = request.headers.get("X-App-Token") || "";
+    if (!secureEqual(supplied, env.APP_TOKEN) && limited("auth:" + (request.headers.get("CF-Connecting-IP") || "unknown"), 10)) return json({ error: "Demasiados intentos. Espera un minuto." }, 429);
     if (!secureEqual(supplied, env.APP_TOKEN)) return json({ error: "Acceso privado incorrecto o faltante." }, 401);
 
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -188,9 +189,6 @@ export default {
         if (await rateLimited(env.AI_LIMIT, "insightlab-owner", "ai:" + ip, 4)) return json({ error: "Límite de análisis alcanzado. Espera un minuto." }, 429);
         if (!env.GEMINI_API_KEY) return json({ error: "Falta configurar GEMINI_API_KEY en el backend." }, 503);
         if (!env.DATA_DB) return json({ error: "Base de datos de control no configurada." }, 503);
-        stage = "insight_daily_usage";
-        const dailyAi = await consumeDaily(env, "ai", 25);
-        if (dailyAi === null) return json({ error: "Se alcanzó el límite diario de análisis de IA (25). Vuelve a intentarlo mañana." }, 429);
         stage = "insight_parse_input";
         const body = await request.json().catch(() => null);
         if (!body || typeof body !== "object") return json({ error: "Solicitud inválida." }, 400);
@@ -200,6 +198,9 @@ export default {
         if (!input) return json({ error: "Falta el texto a analizar." }, 400);
         if (input.length > MAX_INPUT) return json({ error: "El texto supera el límite permitido." }, 413);
 
+        stage = "insight_daily_usage";
+        const dailyAi = await consumeDaily(env, "ai", 25);
+        if (dailyAi === null) return json({ error: "Se alcanzó el límite diario de análisis de IA (25). Vuelve a intentarlo mañana." }, 429);
         stage = "insight_images";
         const parts = [{ text: input }];
         const images = Array.isArray(body.images) ? body.images.slice(0, MAX_IMAGES) : [];
@@ -219,7 +220,7 @@ export default {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: MODULES[name] }] },
             contents: [{ role: "user", parts }],
-            generationConfig: { maxOutputTokens: 4096, ...(thinking ? { thinkingConfig: { thinkingLevel: "low" } } : {}) }
+            generationConfig: { maxOutputTokens: 8192, ...(thinking ? { thinkingConfig: { thinkingLevel: "low" } } : {}) }
           })
         }, 90000);
 
@@ -256,7 +257,7 @@ export default {
           const reason = (data.promptFeedback && data.promptFeedback.blockReason) || (candidate && candidate.finishReason);
           return json({ error: reason ? "Gemini no entregó texto (" + reason + "). Reformula la solicitud." : "Gemini no entregó texto." }, 502);
         }
-        return json({ module: name, text: output, usage: data.usageMetadata || null });
+        return json({ module: name, text: output + (candidate.finishReason === "MAX_TOKENS" ? "\n\n[AVISO: respuesta cortada por longitud]" : ""), usage: data.usageMetadata || null });
       }
       return json({ error: "Ruta no encontrada." }, 404);
     } catch (error) {
